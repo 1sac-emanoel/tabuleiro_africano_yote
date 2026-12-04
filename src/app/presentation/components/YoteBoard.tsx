@@ -1,41 +1,31 @@
-import React from 'react';
+import { GameState } from '../../domain/entities/GameState';
+import type { TurnStateDto } from '../../application/dtos/GameDtos';
+import type { IPosition } from '../../domain/value_objects/Position';
 import { BoardCell } from './BoardCell';
-import { YOTE_THEME } from '../components/themeTokens';
-import type { GameViewModelDto } from '../../application/dtos/GameDtos';
 
-interface YoteBoardProps {
-  gameState: GameViewModelDto; // Agora recebemos o estado inteiro para saber a fase
-  onCellClick: (row: number, col: number) => void;
-}
-
-export const YoteBoard: React.FC<YoteBoardProps> = ({ gameState, onCellClick }) => {
-  const { tabuleiro, casaSelecionada, faseTurno, turnoAtual } = gameState;
+export function YoteBoard({ state, onTap }: { state: TurnStateDto; onTap: (pos: IPosition) => void }) {
+  const { game, selected } = state;
+  // Os destinos vêm do domínio: a tela não calcula regras
+  const targets = selected ? GameState.restaurar(game).destinosDe(selected) : [];
 
   return (
-    <div className={YOTE_THEME.boardContainer}>
-      <div className={YOTE_THEME.boardGrid}>
-        {tabuleiro.map((rowArr, rowIndex) =>
-          rowArr.map((cell, colIndex) => {
-            const isSelected = casaSelecionada?.row === rowIndex && casaSelecionada?.col === colIndex;
-            
-            // Lógica de UI: Se é fase de Bônus, a peça inimiga fica "Vulnerável"
-            const isEnemyPiece = cell !== null && cell.color !== turnoAtual;
-            const isVulnerable = faseTurno === 'SELECT_BONUS_CAPTURE' && isEnemyPiece;
-
-            return (
-              <BoardCell
-                key={`${rowIndex}-${colIndex}`}
-                row={rowIndex}
-                col={colIndex}
-                pieceColor={cell ? cell.color : null}
-                isSelected={isSelected}
-                isVulnerable={isVulnerable} // Passamos a prop nova
-                onCellClick={onCellClick}
-              />
-            );
-          })
+    <div className="wood w-full rounded-3xl p-3 sm:p-5">
+      <div className="grid grid-cols-6 gap-1.5 sm:gap-3">
+        {game.board.map((cells, row) =>
+          cells.map((piece, col) => (
+            <BoardCell
+              key={`${row}-${col}`}
+              row={row}
+              col={col}
+              piece={piece}
+              selected={selected?.row === row && selected.col === col}
+              target={targets.some((t) => t.row === row && t.col === col)}
+              vulnerable={game.phase === 'SELECT_BONUS_CAPTURE' && piece !== null && piece !== game.currentTurn}
+              onTap={() => onTap({ row, col })}
+            />
+          )),
         )}
       </div>
     </div>
   );
-};
+}

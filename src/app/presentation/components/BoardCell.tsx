@@ -1,45 +1,30 @@
-import React from 'react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import { YOTE_THEME } from './themeTokens';
 import type { PieceColor } from '../../domain/value_objects/PieceColor';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { PLAYER_NAME } from '../labels';
 
 interface BoardCellProps {
   row: number;
   col: number;
-  pieceColor: PieceColor | null;
-  isSelected: boolean;
-  isVulnerable?: boolean;
-  onCellClick: (row: number, col: number) => void;
+  piece: PieceColor | null;
+  selected: boolean;
+  target: boolean;
+  vulnerable: boolean;
+  onTap: () => void;
 }
 
-export const BoardCell: React.FC<BoardCellProps> = ({ row, col, pieceColor, isSelected, isVulnerable, onCellClick }) => {
+/** Casa do tabuleiro: só desenha e avisa que foi tocada. */
+export function BoardCell({ row, col, piece, selected, target, vulnerable, onTap }: BoardCellProps) {
+  const content = piece ? `peça ${PLAYER_NAME[piece].toLowerCase()}` : 'vazia';
+  const status = selected ? ', selecionada' : target ? ', destino possível' : vulnerable ? ', pode ser retirada' : '';
   return (
-    <div 
-      className={cn(
-        YOTE_THEME.cellBase, 
-        YOTE_THEME.cellEmpty, 
-        isSelected && YOTE_THEME.cellSelected,
-        isVulnerable && "ring-4 ring-red-500 bg-red-900/60 animate-pulse"
-      )}
-      onClick={() => onCellClick(row, col)}
+    <button
+      type="button"
+      data-cell={`${row}-${col}`}
+      aria-label={`Linha ${row + 1}, coluna ${col + 1}: ${content}${status}`}
+      onClick={onTap}
+      className={`hole relative aspect-square w-full rounded-full focus-visible:outline-4 focus-visible:outline-amber-200 ${selected ? 'outline-4 outline-yellow-300' : ''} ${vulnerable ? 'outline-4 outline-dashed outline-red-400' : ''}`}
     >
-      {pieceColor && (
-        <div className={cn(
-          "w-[80%] h-[80%] rounded-full flex items-center justify-center transition-all transform hover:scale-105",
-          pieceColor === 'WHITE' ? YOTE_THEME.pieceWhite : YOTE_THEME.pieceBlack
-        )}>
-          {/* Efeito de brilho curvo para volume esférico */}
-          <div className="absolute top-[10%] left-[20%] w-[30%] h-[20%] bg-white rounded-full opacity-30 blur-[1px] rotate-[-20deg]" />
-          
-          {/* Textura central orgânica */}
-          <div className="w-[30%] h-[30%] rounded-full opacity-20 bg-black blur-[1px]" />
-        </div>
-      )}
-    </div>
+      {piece && <span className={`gem gem-${piece} drop absolute inset-[11%] rounded-full ${selected ? 'scale-110' : ''}`} />}
+      {target && <span className="absolute inset-[34%] rounded-full bg-yellow-300/90" />}
+    </button>
   );
-};
+}
