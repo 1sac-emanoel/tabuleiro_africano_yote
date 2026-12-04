@@ -7,8 +7,8 @@ export interface CulturalSection {
 }
 
 /**
- * levantamento historico-cultural e matematico da Quinzena 1
- * vai alimentar o modal de regras e as historias na interface grafica 
+ * Conteúdo histórico-cultural e matemático exibido no tutorial.
+ 
  */
 export const YOTE_CULTURAL_CONTENT: CulturalSection[] = [
   {
@@ -42,13 +42,15 @@ export const YOTE_CULTURAL_CONTENT: CulturalSection[] = [
     title: 'Regras Oficiais e a Captura Dupla',
     subtitle: 'Como jogar e vencer no Yoté',
     paragraphs: [
-      'Na sua vez, cada jogador executa apenas uma de três ações: (1) Inserir uma peça da sua reserva em qualquer casa vazia; (2) Mover uma peça já posicionada para uma casa vazia adjacente na vertical ou horizontal; ou (3) Saltar sobre uma peça adversária adjacente para uma casa vazia imediatamente após ela.',
-      'A Regra de Ouro (Captura Dupla): Ao capturar uma peça por salto, o jogador ganha o direito imediato de escolher e confiscar uma segunda peça qualquer do adversário em qualquer ponto do tabuleiro.'
+      'Sorteia-se quem começa. O tabuleiro inicia vazio e cada jogador tem 12 peças na mão.',
+      'Na sua vez, faça uma ação: (1) colocar uma peça da mão em qualquer casa vazia; (2) mover uma peça uma casa na vertical ou horizontal; ou (3) saltar sobre uma peça adversária vizinha, caindo na casa vazia logo depois.',
+      'Regra de ouro (captura dupla): depois de cada salto, retire também uma segunda peça adversária do tabuleiro, à sua escolha.',
+      'Captura em cadeia: se a mesma peça puder saltar de novo, você pode continuar ou encerrar a vez.'
     ],
     highlights: [
-      'Vitória por Eliminação: capturar todas as 12 peças adversárias.',
-      'Vitória por Bloqueio: imobilizar o adversário (vence quem tiver mais peças).',
-      'Empate Técnico: ambos os jogadores reduzidos a 3 ou menos peças sem progressão.'
+      'Eliminação: vence quem capturar todas as 12 peças adversárias.',
+      'Bloqueio: vence quem deixar o adversário sem nenhuma jogada. Se os dois estiverem bloqueados, vence quem tiver mais peças no tabuleiro.',
+      'Empate: os dois com 3 peças ou menos e 20 jogadas seguidas sem captura.'
     ]
   }
 ];
