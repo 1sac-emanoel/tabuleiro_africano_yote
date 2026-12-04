@@ -1,86 +1,63 @@
-# 🌍 Yoté Digital (Web)
+# Yoté Digital (Web e Android)
 
-Bem-vindo ao repositório oficial do projeto de extensão **Yoté Digital**. Este projeto visa a digitalização do tradicional jogo de tabuleiro estratégico da África Ocidental (Yoté) através de uma aplicação Web moderna. O intuito é atuar como um instrumento pedagógico, de preservação da cultura africana e de estímulo ao raciocínio lógico, unindo a engenharia de software ao resgate histórico.
+Projeto de extensão do IFPI - Campus Angical (Análise e Desenvolvimento de Sistemas): o jogo de tabuleiro Yoté, da África Ocidental, como aplicação Web e aplicativo Android.
 
-## 🛠️ Stack Tecnológica
+## Tecnologias
 
-O projeto foi construído utilizando as seguintes tecnologias principais:
-- **React** (Vite)
-- **TypeScript**
-- **Tailwind CSS**
-- **PostgreSQL** (com Supabase ou Prisma ORM)
-- **Zustand / Context API** (Gerenciamento de Estado)
+React, TypeScript, Vite, Tailwind CSS e Capacitor (APK). A partida é salva no próprio aparelho; a cópia em PostgreSQL (Supabase) é opcional.
 
----
+## Como executar
 
-## 🏗️ Estrutura e Arquitetura (Clean Architecture)
+Requer Node.js 22 ou superior.
 
-O projeto está dividido em quatro frentes de trabalho rigorosamente desacopladas. Nossa estrutura de pastas dentro de `src/app/` obedece à Arquitetura Limpa, onde cada integrante é "dono" de uma camada específica:
-
-| Integrante | Função e Responsabilidade | Camada |
-| :--- | :--- | :--- |
-| **Isac** | **O Cérebro do Jogo:** Regras, lógica matemática da matriz 5x6 e captura dupla. | `domain/` (TS puro) |
-| **Glenda** | **A Guardiã da Memória:** Persistência no PostgreSQL e salvamento em formato JSONB. | `infrastructure/` |
-| **Rebeca** | **A Artista das Telas:** Interface reativa, componentes visuais e UI/UX. | `presentation/` (React + Tailwind) |
-| **Raí** | **O Maestro:** Integração, UseCases, orquestração e gerenciamento do Estado (React Context). | `application/` |
-
----
-
-## 🌿 Padrão de Branches (Git)
-
-Nós utilizamos a branch `dev` como a nossa linha central de desenvolvimento. Ninguém deve enviar código diretamente (commit direto) para a `main` ou `dev`.
-
-Cada integrante deve criar a sua própria branch a partir da `dev` utilizando a nomenclatura oficial: `feat/nome-tarefa` ou `fix/nome-correcao`.
-
-### 💡 Exemplos de Branches por Integrante:
-
-*   **Isac (Domínio):** 
-    *   `feat/isac-regras-matematicas`
-    *   `feat/isac-validacao-captura`
-*   **Glenda (Infraestrutura):** 
-    *   `feat/glenda-postgres-repository`
-    *   `feat/glenda-esquema-banco`
-*   **Rebeca (Apresentação):** 
-    *   `feat/rebeca-tabuleiro-ui`
-    *   `feat/rebeca-placar-e-menus`
-*   **Raí (Aplicação):** 
-    *   `feat/rai-game-context`
-    *   `feat/rai-usecase-mover-peca`
-
-**Comandos básicos de fluxo diário:**
 ```bash
-# Baixar atualizações da dev
-git pull origin dev
-
-# Criar sua própria branch a partir da dev
-git checkout -b feat/seu_nome-sua_tarefa
-
-# Salvar e enviar código
-git add .
-git commit -m "feat: adiciona funcionalidade X"
-git push origin feat/seu_nome-sua_tarefa
-
+npm install
+npm run dev      # abre o jogo no navegador
+npm test         # testes das regras e do salvamento
+npm run build    # gera a versão Web em dist/
 ```
 
-## 📦 Dependências por Integrante
-Como este é um projeto Web feito em Node.js (Vite + React), todos devem possuir o Node instalado. Não utilizamos um requirements.txt (comum no Python), mas sim o package.json. Após clonar o projeto, rode sempre o npm install.
+## Gerar o APK
 
-Cada integrante lidará com dependências focadas em sua camada:
+**No Android Studio** (com o SDK do Android instalado):
 
-* **Integrante 1 - Isac (Domain)**: Nenhuma dependência externa. O código utiliza as bibliotecas nativas de TypeScript puro.
+```bash
+npm run android:sync
+npm run android:open
+```
 
-* **Integrante 2 - Glenda (Infrastructure)**: Instalação das bibliotecas de comunicação com o banco:
+No Android Studio: *Build > Build App Bundle(s) / APK(s) > Build APK(s)*.
+O arquivo fica em `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-    * `Supabase: npm install @supabase/supabase-js (se usar Supabase).`
+**Pelo GitHub:** a cada push em `main` ou `dev`, a aba *Actions* executa os testes e disponibiliza o APK em *Artifacts*.
 
-    * `Prisma (Alternativa): npm install prisma @prisma/client (requer npx prisma init).`
+O APK gerado é de depuração, adequado para testes e demonstração. Publicar em loja exige um APK assinado.
 
-* **Integrante 3 - Rebeca (Presentation)**: Utilitários visuais e de CSS:
+## PostgreSQL (opcional)
 
-    * `Tailwind CSS (já configurado nativamente com o Vite).`
+1. Crie um projeto no Supabase e execute `src/app/infrastructure/database/schema.sql`.
+2. Copie `.env.example` para `.env` e preencha a URL e a chave anônima.
 
-    * `Ícones (opcional): npm install lucide-react.`
+O app não tem login: as partidas em andamento ficam acessíveis a quem tiver a chave anônima. Não grave dados pessoais.
 
-* **Integrante 4 - Raí (Application)**: Biblioteca de gerenciamento de estado (se optar não usar o Context API puro):
+## Arquitetura (Clean Architecture)
 
-    * `Zustand: npm install zustand`
+| Frente | Pasta em `src/app/` | Conteúdo |
+| :-- | :-- | :-- |
+| Domínio | `domain/` | Regras do Yoté em TypeScript puro |
+| Infraestrutura | `infrastructure/` | Salvamento local e PostgreSQL |
+| Aplicação | `application/` | Casos de uso e estado do jogo |
+| Apresentação | `presentation/` | Telas e componentes React |
+
+## Regras implementadas
+
+- Tabuleiro 5x6, 12 peças por jogador, sorteio de quem começa.
+- Por vez: colocar uma peça, mover uma casa (sem diagonal) ou saltar capturando.
+- Cada salto dá o direito de retirar uma segunda peça adversária do tabuleiro. Se não houver nenhuma no tabuleiro, o bônus se perde.
+- A captura não é obrigatória; a mesma peça pode continuar saltando.
+- Vitória por eliminação ou bloqueio; se ambos estiverem bloqueados, vence quem tiver mais peças no tabuleiro.
+- Empate: ambos com 3 peças ou menos e 20 jogadas sem captura (critério definido pela equipe para tornar o empate verificável).
+
+## Fluxo de branches
+
+`main` (versão estável) ← `dev` (integração) ← `feat/...` ou `fix/...`.
