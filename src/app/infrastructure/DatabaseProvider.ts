@@ -1,18 +1,10 @@
 import type { IGameRepository } from '../domain/repositories/IGameRepository';
+import { getSupabaseClient, isPostgresConfigured } from './database/supabaseClient';
+import { LocalStorageGameRepository } from './repositories_impl/LocalStorageGameRepository';
 import { PostgresGameRepository } from './repositories_impl/PostgresGameRepository';
 
-/**
- * A Glenda entrega o banco pronto para uso
- */
-class DatabaseProvider {
-  private static instance: IGameRepository;
+const local = new LocalStorageGameRepository(window.localStorage);
 
-  public static getGameRepository(): IGameRepository {
-    if (!DatabaseProvider.instance) {
-      DatabaseProvider.instance = new PostgresGameRepository();
-    }
-    return DatabaseProvider.instance;
-  }
-}
-
-export const gameRepository = DatabaseProvider.getGameRepository();
+export const gameRepository: IGameRepository = isPostgresConfigured
+  ? new PostgresGameRepository(local, getSupabaseClient)
+  : local;
