@@ -20,8 +20,10 @@ export class YoteMoveValidator {
   static validateJump(board: Board, from: Position, to: Position, player: PieceColor): Position {
     this.assertOwnPiece(board, from, player);
     this.assertEmpty(board, to);
-    const straight = from.row === to.row || from.col === to.col;
-    if (!straight || from.manhattanDistanceTo(to) !== 2) {
+    if (from.row !== to.row && from.col !== to.col) {
+      throw new DomainError('Diagonal não vale no Yoté: mova na horizontal ou vertical.', 'INVALID_DIRECTION');
+    }
+    if (from.manhattanDistanceTo(to) !== 2) {
       throw new DomainError('O salto deve ser reto, pulando exatamente uma peça.', 'INVALID_JUMP');
     }
     const middle = new Position((from.row + to.row) / 2, (from.col + to.col) / 2);
