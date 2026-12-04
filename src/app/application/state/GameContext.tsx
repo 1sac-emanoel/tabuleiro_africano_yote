@@ -1,179 +1,82 @@
-import React, { createContext, useContext, useState, type ReactNode, useEffect, useCallback } from 'react';
-import type { GameViewModelDto } from '../dtos/GameDtos';
-import { GameState } from '../../domain/entities/GameState';
-import { ExecutarMovimentoUseCase } from '../usecases/ExecutarMovimentoUseCase';
-import { gameRepository } from '../../infrastructure/DatabaseProvider';
-import { Position } from '../../domain/value_objects/Position';
-import { YoteMoveValidator } from '../../domain/rules/YoteMoveValidator';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { IGameRepository, MatchHistoryRecord } from '../../domain/repositories/IGameRepository';
+import type { IPosition } from '../../domain/value_objects/Position';
+import type { TurnStateDto } from '../dtos/GameDtos';
+import { ExecutarJogadaUseCase } from '../usecases/ExecutarJogadaUseCase';
+import { IniciarPartidaUseCase } from '../usecases/IniciarPartidaUseCase';
+import { SalvarProgressoUseCase } from '../usecases/SalvarProgressoUseCase';
 
-interface GameContextProps {
-  gameState: GameViewModelDto;
-  handleCellClick: (row: number, col: number) => void;
+interface GameContextValue {
+  state: TurnStateDto | null;
+  canContinue: boolean;
+  history: MatchHistoryRecord[];
+  startNewGame: () => void;
+  continueGame: () => void;
+  leaveGame: () => void;
+  tapCell: (pos: IPosition) => void;
+  endChain: () => void;
 }
 
-const GameContext = createContext<GameContextProps | undefined>(undefined);
+const GameContext = createContext<GameContextValue | null>(null);
+const play = new ExecutarJogadaUseCase();
 
-// Instancia o Caso de Uso injetando o Banco da Glenda!
-const executarMovimento = new ExecutarMovimentoUseCase(gameRepository);
+export function GameProvider({ repository, children }: { repository: IGameRepository; children: ReactNode }) {
+  const [state, setState] = useState<TurnStateDto | null>(null);
+  const [canContinue, setCanContinue] = useState(false);
+  const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
+  const current = useRef<TurnStateDto | null>(null);
+  // Fila: garante que as gravações aconteçam na ordem das jogadas
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-// O Estado de Domínio real rodando em memória
-let domainState = new GameState(); 
+  const refresh = useCallback(() => {
+    queue.current = queue.current.then(async () => {
+      setCanContinue((await repository.carregarUltimaPartidaAtiva()) !== null);
+      setHistory(await repository.listarHistorico());
+    }).catch(console.error);
+  }, [repository]);
 
-export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Inicializamos a view com base na Entidade Real, e não mais no mock
-  const [gameState, setGameState] = useState<GameViewModelDto>(() => ({
-    partidaId: 'partida-padrao',
-    tabuleiro: domainState.toSnapshot('partida-padrao').board,
-    turnoAtual: domainState.currentTurn,
-    faseTurno: domainState.phase,
-    casaSelecionada: null,
-    reservaBrancas: domainState.whiteReserve,
-    reservaPretas: domainState.blackReserve,
-    capturasBrancas: domainState.whiteCaptured,
-    capturasPretas: domainState.blackCaptured,
-    vencedor: null,
-    motivoVitoria: null,
-    contagemTurnos: 1,
-    erroAtual: null,
-    sincronizadoComBanco: false,
-  }));
+  useEffect(refresh, [refresh]);
 
-  const atualizaView = useCallback((erro?: string) => {
-    setGameState(prev => ({
-      ...prev,
-      tabuleiro: domainState.toSnapshot('partida-padrao').board,
-      turnoAtual: domainState.currentTurn,
-      faseTurno: domainState.phase,
-      reservaBrancas: domainState.whiteReserve,
-      reservaPretas: domainState.blackReserve,
-      capturasBrancas: domainState.whiteCaptured,
-      capturasPretas: domainState.blackCaptured,
-      erroAtual: erro || null,
-    }));
-  }, []);
+  const show = (next: TurnStateDto | null) => {
+    current.current = next;
+    setState(next);
+  };
 
-  const handleCellClick = async (row: number, col: number) => {
-    // Bloqueia cliques se o jogo estiver em processamento ou no fim
-    if (gameState.faseTurno === 'GAME_OVER') return;
-
-    const clickedPos = new Position(row, col);
-    const clickedPiece = domainState.getCell(clickedPos);
-
-    // ==========================================
-    // CENA 0: CAPTURA BÔNUS (A Regra de Ouro!)
-    // ==========================================
-    if (gameState.faseTurno === 'SELECT_BONUS_CAPTURE') {
-      try {
-        // Valida no Isac
-        YoteMoveValidator.validateBonusCapture(domainState, clickedPos, domainState.currentTurn);
-        
-        // Executa a remoção e passa o turno (ou decreta Vitória) no Isac
-        domainState.removerPecaBonus(clickedPos);
-        
-        atualizaView();
-        gameRepository.salvarPartida(domainState.toSnapshot('partida-padrao')).catch(console.error);
-
-        // A Glenda salva o fim de jogo se alguém ganhou após esse confisco!
-        if (domainState.phase === 'GAME_OVER' && domainState.winner && domainState.winReason) {
-          gameRepository.registrarHistorico({
-            winner: domainState.winner,
-            winReason: domainState.winReason,
-            totalTurns: domainState.turnCount,
-            finishedAt: new Date().toISOString()
-          }).catch(console.error);
-        }
-
-      } catch (error: any) {
-        atualizaView(error.message); // Ex: "Você não pode confiscar sua própria peça"
-      }
-      return; // Interrompe a função aqui. Não faz mais nada neste clique!
-    }
-    
-    // ==========================================
-    // CENA 1: INSERÇÃO (Clicou em casa vazia e não há peça selecionada)
-    // ==========================================
-    if (!gameState.casaSelecionada && !clickedPiece) {
-      try {
-        YoteMoveValidator.validateInsertion(domainState, clickedPos, domainState.currentTurn);
-        domainState.inserirPeca(clickedPos);
-        
-        atualizaView();
-        gameRepository.salvarPartida(domainState.toSnapshot('partida-padrao')).catch(console.error);
-      } catch (error: any) {
-        atualizaView(error.message);
-      }
-      return;
-    }
-
-    // ==========================================
-    // CENA 2: SELEÇÃO DE PEÇA
-    // ==========================================
-    if (!gameState.casaSelecionada && clickedPiece) {
-      if (clickedPiece.color !== domainState.currentTurn) {
-        atualizaView('Você só pode selecionar as suas próprias peças.');
-        return;
-      }
-      setGameState(prev => ({ ...prev, casaSelecionada: { row, col }, erroAtual: null }));
-      return;
-    }
-
-    // ==========================================
-    // CENA 3: TENTATIVA DE MOVIMENTO
-    // ==========================================
-    if (gameState.casaSelecionada) {
-      // Se clicou na própria peça de novo, ele DESELECCIONA
-      if (gameState.casaSelecionada.row === row && gameState.casaSelecionada.col === col) {
-        setGameState(prev => ({ ...prev, casaSelecionada: null, erroAtual: null }));
-        return;
-      }
-
-      const from = gameState.casaSelecionada;
-      const resultado = await executarMovimento.execute(domainState, from.row, from.col, row, col);
-
-      if (resultado.sucesso) {
-        domainState.executarMovimento(new Position(from.row, from.col), clickedPos);
-        setGameState(prev => ({ ...prev, casaSelecionada: null }));
-        atualizaView();
-        gameRepository.salvarPartida(domainState.toSnapshot('partida-padrao')).catch(console.error);
-      } else {
-        setGameState(prev => ({ ...prev, casaSelecionada: null }));
-        atualizaView(resultado.mensagemErro);
-      }
+  const apply = (change: (s: TurnStateDto) => TurnStateDto) => {
+    const before = current.current;
+    if (!before) return;
+    const next = change(before);
+    show(next);
+    if (next.game !== before.game) {
+      queue.current = queue.current.then(() => new SalvarProgressoUseCase(repository).execute(next.game)).catch(console.error);
     }
   };
 
-    // Se já tinha selecionado, tenta mover!
-    const from = gameState.casaSelecionada;
-    
-    // Chama o Caso de Uso que engloba Isac e Glenda!
-    const resultado = await executarMovimento.execute(domainState, from.row, from.col, row, col);
-
-    if (resultado.sucesso) {
-      // Se validou na Quinzena 3, executamos a mutação da Quinzena 4
-      domainState.executarMovimento({ row: from.row, col: from.col }, { row, col });
-      
-      // Limpa seleção e atualiza a tela
-      setGameState(prev => ({ ...prev, casaSelecionada: null }));
-      atualizaView();
-      
-      // Salva no PostgreSQL assincronamente (Glenda)
-      gameRepository.salvarPartida(domainState.toSnapshot('partida-padrao')).catch(console.error);
-    } else {
-      // Deu erro de regra (ex: diagonal)? Limpa a seleção e mostra o erro!
-      setGameState(prev => ({ ...prev, casaSelecionada: null }));
-      atualizaView(resultado.mensagemErro);
-    }
+  const value: GameContextValue = {
+    state,
+    canContinue,
+    history,
+    startNewGame: () => {
+      new IniciarPartidaUseCase(repository).execute().then(show).catch(console.error);
+    },
+    continueGame: () => {
+      repository.carregarUltimaPartidaAtiva()
+        .then((game) => game && show({ game, selected: game.chainFrom, error: null }))
+        .catch(console.error);
+    },
+    leaveGame: () => {
+      show(null);
+      refresh();
+    },
+    tapCell: (pos) => apply((s) => play.tocarCasa(s, pos)),
+    endChain: () => apply((s) => play.encerrarCadeia(s)),
   };
 
-  return (
-    <GameContext.Provider value={{ gameState, handleCellClick }}>
-      {children}
-    </GameContext.Provider>
-  );
-};
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
 
-export const useGame = () => {
+export function useGame(): GameContextValue {
   const context = useContext(GameContext);
-  if (!context) throw new Error('Erro: useGame fora do Provider.');
+  if (!context) throw new Error('useGame deve ser usado dentro de GameProvider.');
   return context;
-};
+}
